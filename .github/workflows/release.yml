@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"   # triggers on v0.1.0, v1.0.0, etc.
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build binaries
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            name: kan-linux-amd64
+          - goos: linux
+            goarch: arm64
+            name: kan-linux-arm64
+          - goos: darwin
+            goarch: amd64
+            name: kan-darwin-amd64
+          - goos: darwin
+            goarch: arm64
+            name: kan-darwin-arm64   # Apple Silicon
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+        run: |
+          go build -ldflags="-s -w -X main.version=${{ github.ref_name }}" \
+            -o ${{ matrix.name }} ./cmd/kan
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**/*
+          generate_release_notes: true
+          body: |
+            ## Install
+
+            ### macOS (Apple Silicon)
+            ```bash
+            curl -L https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/kan-darwin-arm64 -o kan
+            chmod +x kan && sudo mv kan /usr/local/bin/kan
+            kan setup
+            ```
+
+            ### macOS (Intel)
+            ```bash
+            curl -L https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/kan-darwin-amd64 -o kan
+            chmod +x kan && sudo mv kan /usr/local/bin/kan
+            kan setup
+            ```
+
+            ### Linux (amd64) — Jumpbox / Server
+            ```bash
+            curl -L https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/kan-linux-amd64 -o kan
+            chmod +x kan && sudo mv kan /usr/local/bin/kan
+            kan setup
+            ```
+
+            ### Air-gapped / Bank Jumpbox
+            ```bash
+            # On internet-connected machine — download binary + get Ollama instructions:
+            kan setup --offline
+
+            # Transfer kan binary to jumpbox, then:
+            chmod +x kan && sudo mv kan /usr/local/bin/kan
+            kan status
+            kan
+            ```
+
+            ## Requirements
+            - Ollama running at `localhost:11434` (run `kan setup` to install automatically)
+            - Default model: `phi3:mini` — override with `KAN_MODEL=mistral kan`

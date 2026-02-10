@@ -1,0 +1,126 @@
+# KAN Security Policy Configuration
+# Copy this file to ~/.kan/policy.yaml and customize for your environment
+
+# Security mode: strict, normal, or permissive
+# - strict: Maximum security, requires approval for all mutating operations
+# - normal: Balanced security, allows read operations without approval
+# - permissive: Minimal restrictions, suitable for development environments
+mode: strict
+
+# Audit logging configuration
+audit:
+  enabled: true
+  log_path: ~/.kan/audit.log  # Leave empty for default
+
+# Approval and execution settings
+approval:
+  require_approval: true      # Require explicit approval for mutating commands
+  dry_run_default: true      # Always use --dry-run by default for mutating ops
+
+# Kubernetes context restrictions
+contexts:
+  # If empty, all contexts are allowed
+  allowed: []
+  # Example: only allow specific contexts
+  # allowed:
+  #   - dev-cluster
+  #   - staging-cluster
+
+# Namespace restrictions
+namespaces:
+  # If empty, all namespaces are allowed (except denied)
+  allowed: []
+
+  # Namespaces that are explicitly denied
+  denied:
+    - kube-system
+    - kube-public
+    - kube-node-lease
+
+  # Example: restrict to specific namespaces
+  # allowed:
+  #   - default
+  #   - development
+  #   - testing
+
+# Command operation restrictions
+operations:
+  # Operations that are explicitly denied
+  denied:
+    - delete
+    - drain
+    - cordon
+    - taint
+    - "delete namespace"
+    - "delete pv"
+    - "delete pvc"
+
+  # If specified, ONLY these operations are allowed (overrides denied)
+  # Leave empty to allow all except denied
+  allowed: []
+
+  # Example: only allow read operations
+  # allowed:
+  #   - get
+  #   - describe
+  #   - logs
+  #   - top
+
+# Custom regex patterns for fine-grained control
+custom_rules:
+  # Patterns that will deny commands (regex)
+  deny_patterns: []
+  # Example: block deletion of production resources
+  # deny_patterns:
+  #   - "delete.*-prod$"
+  #   - "delete.*production"
+
+  # Patterns that will allow commands (overrides all denials)
+  allow_patterns: []
+  # Example: always allow specific safe operations
+  # allow_patterns:
+  #   - "get pods.*--field-selector.*"
+
+# Example configurations for different environments:
+
+# Development environment (permissive):
+# mode: permissive
+# approval:
+#   require_approval: false
+#   dry_run_default: false
+# namespaces:
+#   allowed:
+#     - dev
+#     - local
+
+# Staging environment (normal):
+# mode: normal
+# approval:
+#   require_approval: true
+#   dry_run_default: true
+# contexts:
+#   allowed:
+#     - staging-cluster
+# namespaces:
+#   denied:
+#     - kube-system
+#     - production
+
+# Production environment (strict):
+# mode: strict
+# approval:
+#   require_approval: true
+#   dry_run_default: true
+# contexts:
+#   allowed:
+#     - prod-cluster
+# operations:
+#   allowed:
+#     - get
+#     - describe
+#     - logs
+#     - top
+# namespaces:
+#   denied:
+#     - kube-system
+#     - kube-public
