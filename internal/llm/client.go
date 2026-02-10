@@ -49,7 +49,7 @@ func NewClient(baseURL, model string, timeout time.Duration) *Client {
 		baseURL = "http://localhost:11434"
 	}
 	if model == "" {
-		model = "llama3.1:8b" // Default model
+		model = "phi3:mini"
 	}
 	if timeout == 0 {
 		timeout = 30 * time.Second

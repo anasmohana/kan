@@ -96,7 +96,7 @@ func NewModel() Model {
 	}
 	model := os.Getenv("KAN_MODEL")
 	if model == "" {
-		model = "llama3.1:8b"
+		model = "phi3:mini"
 	}
 
 	llmClient := llm.NewClient(host, model, 30*time.Second)
@@ -141,7 +141,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			))
 		} else {
 			m.ollamaReady = true
-			m.addKanMessage(fmt.Sprintf("Connected  %s  model: %s\nAsk me anything about your cluster!", m.ollamaHost, m.ollamaModel))
+			m.addKanMessage(fmt.Sprintf("Connected to %s using model: %s\nAsk me anything about your cluster!", m.ollamaHost, m.ollamaModel))
 		}
 		return m, nil
 

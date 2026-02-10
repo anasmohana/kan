@@ -1,253 +1,218 @@
-# KAN - Kubernetes AI Native
+# KAN — Kubernetes AI Native
 
-A secure, offline-first Kubernetes TUI that uses local LLM to translate natural language into kubectl commands.
+A secure, offline-first Kubernetes TUI that uses a local LLM to translate natural language into `kubectl` commands.
 
-## Overview
+> **No cloud. No API keys. Your cluster data never leaves your machine.**
 
-KAN is a k9s-inspired terminal UI that helps DevOps engineers interact with Kubernetes clusters using natural language. Unlike cloud-based AI tools, KAN runs **100% locally** using Ollama, ensuring your cluster data never leaves your machine.
+---
 
-### Key Features
+## Install
 
-- **Natural Language Interface**: "show me failing pods" → `kubectl get pods --field-selector=status.phase!=Running`
-- **Offline-First**: Local LLM via Ollama (no internet required)
-- **Security-First Design**:
-  - Command validation and classification (read-only vs mutating)
-  - Approval workflow with danger warnings
-  - Audit logging for compliance
-  - Dry-run mode by default
-  - RBAC-aware operations
-- **Production-Ready**: Built for enterprise environments with security controls
-- **Learning Tool**: See kubectl commands in real-time, learn as you go
-
-## Architecture
-
-```
-┌─────────────────┐
-│   User Input    │  Natural language query
-└────────┬────────┘
-         │
-┌────────▼────────┐
-│   TUI Layer     │  Bubble Tea interface
-└────────┬────────┘
-         │
-┌────────▼────────┐
-│  LLM Processor  │  Ollama (local)
-└────────┬────────┘
-         │
-┌────────▼────────┐
-│  Validator      │  Security checks
-└────────┬────────┘
-         │
-┌────────▼────────┐
-│  kubectl exec   │  With user approval
-└─────────────────┘
-```
-
-## Security Features
-
-1. **Command Classification**: Automatic detection of read-only vs mutating operations
-2. **Approval Workflow**: Color-coded danger warnings for destructive commands
-3. **Audit Trail**: Append-only log of all queries and generated commands
-4. **Policy Engine**: Configurable allow/deny rules per environment
-5. **Dry-Run First**: Preview changes before applying
-6. **Context Isolation**: Namespace and context restrictions
-7. **Prompt Injection Protection**: Input sanitization and validation
-
-## Prerequisites (macOS)
-
-Install Homebrew if you don't have it:
+### macOS
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+# Apple Silicon
+curl -L https://github.com/anasalmohana/kan/releases/latest/download/kan-darwin-arm64 -o kan
+chmod +x kan && sudo mv kan /usr/local/bin/kan
+
+# Intel
+curl -L https://github.com/anasalmohana/kan/releases/latest/download/kan-darwin-amd64 -o kan
+chmod +x kan && sudo mv kan /usr/local/bin/kan
 ```
 
-Install required tools:
+### Linux (Server / Jumpbox)
 
 ```bash
-brew install git go kubectl
-brew install --cask docker
+curl -L https://github.com/anasalmohana/kan/releases/latest/download/kan-linux-amd64 -o kan
+chmod +x kan && sudo mv kan /usr/local/bin/kan
 ```
 
-Start Docker Desktop and verify:
+### Air-Gapped / Bank Jumpbox
 
 ```bash
-docker version
-go version
-kubectl version --client
+# On an internet-connected machine — get exact transfer instructions:
+kan setup --offline
+
+# After transferring the binary to your jumpbox:
+chmod +x kan && sudo mv kan /usr/local/bin/kan
+kan status
+kan
 ```
 
-## Quick Start
-
-### 1. Initialize the Project
+### First-Time Setup
 
 ```bash
-# Clone or create the repo
-mkdir -p kan && cd kan
-git init
-go mod init github.com/<your-org>/kan
-
-# Create .gitignore
-cat > .gitignore <<'EOF'
-.DS_Store
-bin/
-dist/
-*.log
-.kan/
-audit.log
-EOF
+kan setup      # installs Ollama + pulls default model (phi3:mini)
+kan            # launch
 ```
 
-### 2. Install Dependencies
+---
+
+## What It Does
+
+You type natural language. KAN generates the `kubectl` command, classifies its danger level, and requires your approval before anything mutating runs.
+
+```
+You:  describe the nginx pod
+KAN:  kubectl describe pod nginx --namespace default   ✓ READ-ONLY
+
+You:  restart the api deployment
+KAN:  kubectl rollout restart deployment/api --namespace default   ⚠ MUTATING
+      [y] Execute  [n] Cancel  [Ctrl+E] Explain  [Ctrl+B] Modify
+```
+
+---
+
+## Keyboard Shortcuts
+
+| Key | Action |
+|-----|--------|
+| `Enter` | Send query |
+| `Ctrl+E` | Explain the generated command (uses LLM) |
+| `Ctrl+B` | Copy command to input for editing |
+| `Ctrl+X` | Copy command to clipboard |
+| `Ctrl+R` | Toggle READ-ONLY / WRITE mode |
+| `Ctrl+D` | Toggle dry-run mode |
+| `y` / `n` | Approve / cancel (mutating commands only) |
+| `Ctrl+C` | Quit |
+
+---
+
+## Security
+
+### Command Classification
+
+Every generated command is automatically classified before you see it:
+
+| Level | Indicator | Examples | Approval |
+|-------|-----------|----------|----------|
+| Safe | `✓ READ-ONLY` | `get`, `describe`, `logs`, `top` | Not required |
+| Caution | `⚠ MUTATING` | `scale`, `rollout restart`, `apply` | Required |
+| Danger | `⚠ DANGEROUS` | `delete --all`, `drain`, `delete namespace` | Required + warning |
+
+### Other Controls
+
+- **Local LLM only** — Ollama runs on your machine, zero network calls to any AI service
+- **Audit log** — every query, generated command, approval and rejection written to `~/.kan/audit.log`
+- **Policy engine** — configurable namespace/context/operation restrictions via `~/.kan/policy.yaml`
+- **READ-ONLY mode by default** — switch to WRITE mode explicitly with `Ctrl+R`
+- **Dry-run mode** — enabled by default for mutating commands
+
+---
+
+## Configuration
+
+KAN is configured via environment variables — no config file required.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama endpoint |
+| `KAN_MODEL` | `phi3:mini` | LLM model to use |
 
 ```bash
-go get github.com/charmbracelet/bubbletea@latest
-go get github.com/charmbracelet/lipgloss@latest
-go get github.com/charmbracelet/bubbles@latest
+# Examples
+KAN_MODEL=mistral kan
+OLLAMA_HOST=http://10.0.0.5:11434 KAN_MODEL=llama3.1:8b kan
 ```
 
-### 3. Create Project Structure
+### Recommended Models
+
+| Model | Size | RAM | Best For |
+|-------|------|-----|----------|
+| `phi3:mini` | 2.3 GB | 4 GB | Default — fast on CPU, great accuracy |
+| `llama3.1:8b` | 4.9 GB | 8 GB | Higher quality responses |
+| `mistral` | 4.1 GB | 8 GB | Good alternative |
+
+---
+
+## Commands
 
 ```bash
-mkdir -p cmd/kan
-mkdir -p internal/{tui,llm,security,executor}
-mkdir -p pkg/{validator,policy}
-mkdir -p configs
+kan                    # Launch TUI
+kan setup              # Install Ollama + pull phi3:mini (needs internet)
+kan setup --offline    # Print air-gapped transfer instructions
+kan status             # Check if Ollama and model are ready
+kan --help             # Show usage
 ```
 
-### 4. Run the TUI Skeleton
-
-```bash
-# Build and run
-go build -o bin/kan ./cmd/kan
-./bin/kan
-```
-
-## Development Roadmap
-
-### Phase 1: Foundation (Current)
-- [x] Project setup and dependencies
-- [ ] TUI skeleton with chat interface
-- [ ] Basic command preview panel
-- [ ] Keyboard navigation and controls
-- [ ] Context/namespace display
-
-### Phase 2: Security Layer
-- [ ] Command validator (read vs write operations)
-- [ ] Security policy engine
-- [ ] Audit logging system
-- [ ] Approval workflow UI
-- [ ] Dry-run mode implementation
-
-### Phase 3: LLM Integration
-- [ ] Ollama Docker setup
-- [ ] LLM prompt engineering for kubectl
-- [ ] Context-aware command generation
-- [ ] Error handling and retries
-- [ ] Response parsing and validation
-
-### Phase 4: Execution Engine
-- [ ] kubectl command executor
-- [ ] Real-time output streaming
-- [ ] Error handling and user feedback
-- [ ] Rollback suggestions
-- [ ] Command history
-
-### Phase 5: Advanced Features
-- [ ] Multi-cluster support
-- [ ] Command templates library
-- [ ] Explain mode (reverse: command → explanation)
-- [ ] Team sharing of safe patterns
-- [ ] Custom policy configurations
-- [ ] Metrics and usage analytics
+---
 
 ## Project Structure
 
 ```
 kan/
-├── cmd/
-│   └── kan/
-│       └── main.go              # Entry point
+├── cmd/kan/
+│   └── main.go                  # Entry point + subcommands
 ├── internal/
-│   ├── tui/                     # Bubble Tea UI
-│   │   ├── model.go
-│   │   ├── views.go
-│   │   └── update.go
-│   ├── llm/                     # Ollama integration
-│   │   ├── client.go
-│   │   └── prompts.go
-│   ├── security/                # Security layer
-│   │   ├── validator.go
-│   │   ├── audit.go
-│   │   └── classifier.go
-│   └── executor/                # kubectl executor
-│       ├── runner.go
-│       └── parser.go
+│   ├── tui/
+│   │   └── model.go             # Bubble Tea UI, keyboard handling
+│   ├── llm/
+│   │   ├── client.go            # Ollama HTTP client
+│   │   └── prompts.go           # Prompt engineering + response parsing
+│   ├── security/
+│   │   └── audit.go             # Audit logging (JSON)
+│   └── setup/
+│       └── setup.go             # Ollama detection, install, air-gap guide
 ├── pkg/
-│   ├── validator/               # Command validation
-│   └── policy/                  # Policy engine
+│   ├── validator/
+│   │   └── validator.go         # Command safety classification
+│   └── policy/
+│       └── policy.go            # Policy engine
 ├── configs/
-│   ├── policy.yaml              # Security policies
-│   └── prompts.yaml             # LLM prompts
-└── docs/
-    ├── SECURITY.md
-    └── ARCHITECTURE.md
+│   └── policy.example.yaml      # Security policy template
+├── docs/
+│   ├── SECURITY.md
+│   └── ARCHITECTURE.md
+├── .github/workflows/
+│   └── release.yml              # Builds Linux + macOS binaries on tag push
+└── LICENSE                      # MIT
 ```
 
-## Configuration
+---
 
-Create `~/.kan/config.yaml`:
+## Build from Source
 
-```yaml
-security:
-  mode: strict                    # strict, normal, permissive
-  audit_log: ~/.kan/audit.log
-  require_approval: true
-  dry_run_default: true
-
-llm:
-  provider: ollama
-  model: codellama:13b
-  endpoint: http://localhost:11434
-  timeout: 30s
-
-kubernetes:
-  allowed_contexts: []            # empty = all
-  allowed_namespaces: []          # empty = all
-  denied_operations:
-    - delete
-    - drop
-    - remove
+```bash
+git clone https://github.com/anasalmohana/kan.git
+cd kan
+go build -o bin/kan ./cmd/kan
+./bin/kan setup
+./bin/kan
 ```
 
-## Usage Examples
+Requires Go 1.21+.
 
-```
-You: show me failing pods in production namespace
-KAN: Generated command (READ-ONLY ✓):
-     kubectl get pods -n production --field-selector=status.phase!=Running
+---
 
-You: restart the api deployment
-KAN: Generated command (⚠️  MUTATING - REQUIRES APPROVAL):
-     kubectl rollout restart deployment/api -n production
+## Roadmap
 
-     [y] Execute  [n] Cancel  [e] Explain  [m] Modify
-```
+- [x] TUI with split-pane chat + command preview
+- [x] Ollama LLM integration (async, non-blocking)
+- [x] Command safety classification (read / mutating / dangerous)
+- [x] Approval workflow with color-coded warnings
+- [x] Audit logging
+- [x] Policy engine
+- [x] `kan setup` — auto-install Ollama + model
+- [x] `kan setup --offline` — air-gapped jumpbox instructions
+- [x] GitHub Actions release pipeline (Linux + macOS binaries)
+- [ ] kubectl command execution with output streaming
+- [ ] Command history
+- [ ] Multi-cluster support
+- [ ] Explain mode (command → plain English)
 
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
+---
 
 ## Security
 
-This tool is designed for enterprise environments. See [SECURITY.md](docs/SECURITY.md) for:
-- Threat model
-- Security controls
-- Audit requirements
-- Incident response
+See [docs/SECURITY.md](docs/SECURITY.md) for threat model, audit requirements, and compliance notes (SOC 2, PCI-DSS, HIPAA).
+
+---
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
+
+---
 
 ## Acknowledgments
 

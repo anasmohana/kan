@@ -48,7 +48,7 @@ KAN is a terminal-based Kubernetes assistant that bridges natural language and k
 │                   External Dependencies                      │
 │  ┌──────────────┐  ┌──────────────┐                         │
 │  │    Ollama    │  │   kubectl    │                         │
-│  │   (Docker)   │  │     (CLI)    │                         │
+│  │   (binary)   │  │     (CLI)    │                         │
 │  └──────────────┘  └──────────────┘                         │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -60,9 +60,7 @@ KAN is a terminal-based Kubernetes assistant that bridges natural language and k
 **Responsibility**: User interface and interaction handling
 
 **Key Files**:
-- `model.go`: Bubble Tea model implementation
-- `views.go`: UI rendering (future)
-- `update.go`: Event handling (future)
+- `model.go`: Bubble Tea model — UI rendering, event handling, state management
 
 **Key Features**:
 - Split-pane layout (chat + command preview)
@@ -78,10 +76,9 @@ KAN is a terminal-based Kubernetes assistant that bridges natural language and k
 
 **Responsibility**: Communication with local Ollama instance
 
-**Key Files** (planned):
+**Key Files**:
 - `client.go`: HTTP client for Ollama API
-- `prompts.go`: Prompt templates and engineering
-- `parser.go`: Response parsing
+- `prompts.go`: Prompt templates, engineering, and response parsing
 
 **Flow**:
 ```
@@ -263,7 +260,7 @@ Approved Command → Add --dry-run (if enabled) → exec.Command("kubectl", ...)
 - **Styling**: Lipgloss
 
 ### External Dependencies
-- **LLM**: Ollama (Docker container)
+- **LLM**: Ollama (local binary / systemd service)
 - **Kubernetes**: kubectl CLI
 - **Configuration**: YAML
 
@@ -281,18 +278,14 @@ kan/
 │       └── main.go
 ├── internal/                # Private application code
 │   ├── tui/                # UI layer
-│   │   ├── model.go
-│   │   ├── views.go        # (future)
-│   │   └── update.go       # (future)
+│   │   └── model.go        # Bubble Tea model, rendering, keyboard handling
 │   ├── llm/                # LLM integration
-│   │   ├── client.go       # (planned)
-│   │   ├── prompts.go      # (planned)
-│   │   └── parser.go       # (planned)
+│   │   ├── client.go       # Ollama HTTP client
+│   │   └── prompts.go      # Prompt engineering + response parsing
 │   ├── security/           # Security components
 │   │   └── audit.go
-│   └── executor/           # Command execution
-│       ├── runner.go       # (planned)
-│       └── parser.go       # (planned)
+│   └── setup/              # Setup and health-check
+│       └── setup.go        # Ollama detection, install, air-gap guide
 ├── pkg/                    # Public library code
 │   ├── validator/          # Command validation
 │   │   └── validator.go
@@ -309,11 +302,10 @@ kan/
 
 ### Hierarchy (precedence order)
 
-1. Command-line flags (future)
-2. Environment variables (future)
-3. `~/.kan/config.yaml` (future)
-4. `./kan.yaml` (future)
-5. Default values
+1. Environment variables (`OLLAMA_HOST`, `KAN_MODEL`)
+2. Default values
+3. `~/.kan/config.yaml` (planned)
+4. Command-line flags (planned)
 
 ### Example Config Structure
 
@@ -327,7 +319,7 @@ security:
 llm:
   provider: ollama
   endpoint: http://localhost:11434
-  model: codellama:13b
+  model: phi3:mini
   timeout: 30s
 
 kubernetes:
@@ -382,11 +374,11 @@ ui:
 
 ## Future Enhancements
 
-### Phase 2
-- [ ] Ollama integration
-- [ ] LLM prompt engineering
-- [ ] Command execution with streaming output
-- [ ] Enhanced error handling
+### Phase 2 (Complete)
+- [x] Ollama integration
+- [x] LLM prompt engineering
+- [x] Async non-blocking command generation
+- [x] Explanation generation
 
 ### Phase 3
 - [ ] Command history with search
@@ -456,23 +448,25 @@ kan
 
 ### Air-Gapped Environment
 ```bash
-# 1. Download Ollama image (on internet-connected machine)
-docker pull ollama/ollama:latest
-docker save ollama/ollama:latest -o ollama.tar
+# On an internet-connected machine — get exact transfer instructions:
+kan setup --offline
 
-# 2. Transfer ollama.tar + kan binary to air-gapped machine
-
-# 3. Load and run
-docker load -i ollama.tar
-docker run -d ollama/ollama:latest
-./kan
+# The command prints steps to:
+# 1. Download the Ollama binary for your platform
+# 2. Download a model file (phi3:mini GGUF, ~2.3GB)
+# 3. Transfer both to the air-gapped machine
+# 4. Run: chmod +x ollama && sudo mv ollama /usr/local/bin/ollama
+# 5. Run: OLLAMA_MODELS=/path/to/models ollama serve
+# 6. Run: ./kan
 ```
 
 ## Maintenance
 
 ### Updating LLM Model
 ```bash
-docker exec ollama ollama pull codellama:13b
+ollama pull phi3:mini
+# or switch to a different model:
+KAN_MODEL=llama3.1:8b kan
 ```
 
 ### Rotating Audit Logs

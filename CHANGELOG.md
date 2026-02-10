@@ -11,8 +11,8 @@
 
 - **Enhanced Keyboard Shortcuts**
   - `Ctrl+E` - Explain command (generates detailed explanation)
-  - `Ctrl+M` - Modify command (copy to input for editing)
-  - `Ctrl+X` - Copy command (visual confirmation)
+  - `Ctrl+B` - Modify command (copy to input for editing)
+  - `Ctrl+X` - Copy command to system clipboard
   - Fixed: Now uses modifier keys to prevent typing conflicts
 
 - **Security Features (Phase 1)**
@@ -32,7 +32,6 @@
 - **Documentation**
   - QUICKSTART.md - Get started in 5 minutes
   - KEYBOARD_SHORTCUTS.md - Complete reference
-  - DEMO.md - Full demo script
   - SECURITY.md - Enterprise security documentation
   - ARCHITECTURE.md - Technical architecture
 
@@ -40,7 +39,7 @@
 - **CRITICAL: Keyboard Conflict Bug**
   - Issue: Single keys (e, m, c) conflicted with typing queries
   - Example: Typing "delete" would trigger actions mid-word
-  - Solution: Changed to modifier keys (Ctrl+E, Ctrl+M, Ctrl+X)
+  - Solution: Changed to modifier keys (Ctrl+E, Ctrl+B, Ctrl+X)
   - Impact: Users can now type freely without triggering actions
 
 - **Approval Mode Logic**
@@ -50,7 +49,7 @@
 ### Changed
 - Keyboard shortcuts now use Ctrl modifier keys:
   - `e` → `Ctrl+E` (Explain)
-  - `m` → `Ctrl+M` (Modify)
+  - `m` → `Ctrl+B` (Modify)
   - `c` → `Ctrl+X` (Copy)
 - Help text updated to reflect new shortcuts
 - All documentation updated with correct key bindings
@@ -124,17 +123,12 @@ N/A - First release.
    - Status: Planned for Phase 3
    - Workaround: Copy command with `Ctrl+X` and run manually
 
-2. **Clipboard Copy is Visual Only**
-   - `Ctrl+X` shows confirmation but doesn't actually copy to clipboard
-   - Status: Requires clipboard library integration
-   - Workaround: Use `Ctrl+M` to copy to input, then select/copy manually
-
-3. **Ollama Model Required**
+2. **Ollama Model Required**
    - Requires Ollama running with a suitable model
    - Status: Documented in QUICKSTART.md
-   - Workaround: `brew install ollama && ollama pull llama3.1:8b`
+   - Workaround: Run `kan setup` to install Ollama and pull `phi3:mini`
 
-4. **Context/Namespace Detection**
+3. **Context/Namespace Detection**
    - Currently shows "unknown" and "default"
    - Status: Planned enhancement
    - Workaround: Manually specify in queries
